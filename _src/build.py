@@ -34,7 +34,7 @@ OUT = os.path.join(ROOT, "_preview") if PREVIEW else ROOT
 
 # Folders/files at the repository root that this script generates (and may replace).
 GENERATED_DIRS = ("ar", "en")
-GENERATED_FILES = ("index.html", "404.html", "sitemap.xml", "robots.txt")
+GENERATED_FILES = ("index.html", "404.html", "sitemap.xml", "robots.txt", "llms.txt", "cms/agent-data.php")
 
 errors = []
 
@@ -255,13 +255,20 @@ NAV = (("", "home"), ("company/", "company"), ("services/", "services"), ("proje
        ("quality/", "quality"), ("contact/", "contact"))
 
 
+def service_ld(lang, s):
+    page = SITE + url(lang, f"services/{s['slug']}/")
+    return {"@type": "Service", "@id": page + "#service", "name": s[lang]["title"], "description": s[lang]["short"],
+            "url": page, "areaServed": {"@type": "Country", "name": "Saudi Arabia"},
+            "provider": {"@type": "Organization", "@id": SITE + "/#organization", "name": company["name"]["en"], "url": SITE + "/"}}
+
+
 def head(lang, path, title, desc, extra_ld=None, noindex=False):
     t = T[lang]
     o = other(lang)
     canon = SITE + url(lang, path)
     robots = '<meta name="robots" content="noindex, nofollow">' if (noindex or PREVIEW) else ""
     ld = [{
-        "@context": "https://schema.org", "@type": "Organization",
+        "@context": "https://schema.org", "@type": "Organization", "@id": SITE + "/#organization",
         "name": company["name"]["en"], "alternateName": [company["name"]["ar"], company["name"]["short"]],
         "url": SITE + "/", "logo": SITE + "/assets/img/logo.png",
         "address": {"@type": "PostalAddress", **company["address"]["schema"]},
@@ -271,9 +278,15 @@ def head(lang, path, title, desc, extra_ld=None, noindex=False):
         "vatID": company.get("registration", {}).get("vat", ""),
         "sameAs": [s["url"] for s in company.get("social", []) if s["status"] == "published"],
     }] if path == "" else []
+    if path == "":
+        org = {"@id": SITE + "/#organization"}
+        ld.append({"@context": "https://schema.org", "@type": "WebSite", "@id": SITE + "/#website", "url": SITE + "/",
+                   "name": company["name"][lang], "inLanguage": list(LANGS), "publisher": org})
+        ld += [{"@context": "https://schema.org", **service_ld(lang, s)} for s in services]
     if extra_ld:
-        ld.append(extra_ld)
-    ld_html = "".join(f'<script type="application/ld+json">{json.dumps(x, ensure_ascii=False)}</script>' for x in ld)
+        ld += extra_ld if isinstance(extra_ld, list) else [extra_ld]
+    # ASCII escapes: the PHP page renderer would otherwise turn Arabic inside scripts into HTML entities.
+    ld_html = "".join(f'<script type="application/ld+json">{json.dumps(x)}</script>' for x in ld)
     fonts = ["readex-arabic-400", "readex-arabic-600"] if lang == "ar" else ["readex-latin-400", "readex-latin-600"]
     preload = "".join(f'<link rel="preload" href="/assets/fonts/{f}.woff2" as="font" type="font/woff2" crossorigin>' for f in fonts)
     return f"""<!doctype html>
@@ -747,7 +760,7 @@ def build_services(lang):
         others = "".join(f'<li><a href="{url(lang, "services/" + o["slug"] + "/")}">{e(o[lang]["title"])}</a></li>'
                          for o in services if o["slug"] != s["slug"])
         desc = d["short"]
-        body = f"""{head(lang, path, d['title'] + ' | ' + company['name'][lang], desc, ld)}
+        body = f"""{head(lang, path, d['title'] + ' | ' + company['name'][lang], desc, [ld, {'@context': 'https://schema.org', **service_ld(lang, s)}])}
 {header(lang, path)}
 <main id="main">
 {page_hero(lang, d['title'], d['intro'], cr, kicker=t['nav']['services'], photo=s.get('banner', 'deck-work'))}
@@ -1028,6 +1041,61 @@ def build_seo():
         write("robots.txt", f"User-agent: *\nDisallow: /forms/\nDisallow: /*/contact/sent/\nDisallow: /*/contact/error/\n\nSitemap: {SITE}/sitemap.xml\n")
 
 
+def build_agent_files():
+    """llms.txt, and the facts served by the read-only MCP server (cms/mcp.php). Published records only."""
+    def page_line(lang, path, label, text):
+        return f"- [{label}]({SITE}{url(lang, path)}): {text}"
+
+    def contact(kind, key):
+        return next((x[key] for x in company[kind] if visible(x) and x[key]), "")
+
+    en = T["en"]
+    phone, email = contact("phones", "display"), contact("emails", "address")
+    lines = [f"# {company['name']['en']}", "", f"> {en['home']['description']}", "",
+             f"{company['founded']['en']}", "",
+             f"- Arabic name: {company['name']['ar']}",
+             f"- Telephone: {phone}", f"- Email: {email}",
+             "- Address: " + ", ".join(company["address"]["en"][k] for k in ("line1", "line2", "city", "country")),
+             f"- Working hours: {company['hours']['en']}", "",
+             "Every page is also available as Markdown: request it with the header `Accept: text/markdown`.", "",
+             "## Company", "",
+             page_line("en", "company/", en["nav"]["company"], en["company"]["description"]),
+             page_line("en", "projects/", en["nav"]["projects"], en["projects"]["description"]),
+             page_line("en", "quality/", en["nav"]["quality"], en["quality"]["description"]),
+             page_line("en", "contact/", en["nav"]["contact"], en["contact"]["description"]),
+             page_line("en", "privacy/", en["privacy"]["title"].split(" | ")[0], en["privacy"]["description"]), "",
+             "## Services", ""]
+    lines += [page_line("en", f"services/{s['slug']}/", s["en"]["title"], s["en"]["short"]) for s in services]
+    lines += ["", "## Arabic", "", page_line("ar", "", company["name"]["ar"], T["ar"]["home"]["description"]), "",
+              "## For agents", "",
+              f"- [MCP server card]({SITE}/.well-known/mcp/server-card.json): read-only MCP server at {SITE}/mcp with company and service facts",
+              f"- [Sitemap]({SITE}/sitemap.xml): every public page in English and Arabic", ""]
+    write("llms.txt", "\n".join(lines))
+
+    data = {"site": SITE, "company": {}, "services": []}
+    for lang in LANGS:
+        data["company"][lang] = {
+            "name": company["name"][lang], "description": T[lang]["home"]["description"], "history": company["founded"][lang],
+            "telephone": phone, "email": email,
+            "address": ", ".join(company["address"][lang][k] for k in ("line1", "line2", "city", "country")),
+            "working_hours": company["hours"][lang], "website": SITE + url(lang),
+            "contact_url": SITE + url(lang, "contact/"),
+            "commercial_registration": company["registration"]["cr"], "unified_number": company["registration"]["unified"],
+            "vat_number": company["registration"]["vat"],
+            "profiles": [x["url"] for x in company.get("social", []) if visible(x)]}
+    for s in services:
+        item = {"slug": s["slug"]}
+        for lang in LANGS:
+            d = s[lang]
+            item[lang] = {"title": d["title"], "summary": d["short"], "description": d["intro"], "scope": d["scope"],
+                          "deliverables": d["deliverables"], "url": SITE + url(lang, f"services/{s['slug']}/"),
+                          "quote_url": SITE + url(lang, "contact/") + f"?type=quote&service={s['slug']}#request"}
+        data["services"].append(item)
+    write("cms/agent-data.php", "<?php\n// Generated by _src/build.py from published content records. Do not edit.\n"
+          "return json_decode(<<<'MPMS_JSON'\n" + json.dumps(data, ensure_ascii=False, indent=1) +
+          "\nMPMS_JSON, true, 32, JSON_THROW_ON_ERROR);\n")
+
+
 def main():
     if PREVIEW:
         if os.path.isdir(OUT):
@@ -1049,6 +1117,7 @@ def main():
         build_privacy(lang)
     build_root()
     build_seo()
+    build_agent_files()
     print(f"{'PREVIEW' if PREVIEW else 'PRODUCTION'} build: {len(written)} files written to {os.path.relpath(OUT, ROOT) or '.'}")
     print(f"  services {len(services)} · projects {len(projects)} · organizations {len(orgs)} · "
           f"certificates shown {len(certs)} · downloads {len(downloads)}")

@@ -130,3 +130,77 @@ function mpms_markdown(string $text): string {
     }
     $flush(); return $output;
 }
+/** True when the client lists text/markdown and does not prefer HTML over it (browsers never list it). */
+function mpms_wants_markdown(): bool {
+    $quality = [];
+    foreach (explode(',', strtolower($_SERVER['HTTP_ACCEPT'] ?? '')) as $part) {
+        $bits = array_map('trim', explode(';', $part)); $q = 1.0;
+        foreach (array_slice($bits,1) as $param) { if (str_starts_with($param,'q=')) { $q = (float)substr($param,2); } }
+        $quality[$bits[0]] = $q;
+    }
+    return ($quality['text/markdown'] ?? 0) > 0 && $quality['text/markdown'] >= ($quality['text/html'] ?? 0);
+}
+/** Markdown version of a rendered page: title, canonical address, main content and contact details. */
+function mpms_page_markdown(DOMDocument $dom): string {
+    $xpath = new DOMXPath($dom);
+    $text = static fn(string $query): string => trim((string)$xpath->evaluate('string('.$query.')'));
+    $out = "---\ntitle: ".json_encode($text('//head/title'),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)
+        ."\ndescription: ".json_encode($text('//head/meta[@name="description"]/@content'),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)
+        ."\nurl: ".$text('//head/link[@rel="canonical"]/@href')."\nlanguage: ".$text('/html/@lang')."\n---\n\n";
+    $main = $xpath->query('//main')->item(0);
+    if ($main) { $out .= mpms_node_markdown($main); }
+    $contact = '';
+    foreach ($xpath->query('//footer//a[starts-with(@href,"tel:") or starts-with(@href,"mailto:")] | //footer//address') as $node) {
+        $contact .= '- '.trim(preg_replace('/\s+/u',' ',str_replace("\n",', ',trim(mpms_node_markdown($node)))))."\n";
+    }
+    if ($contact !== '') { $out .= "\n\n---\n\n".$contact; }
+    return trim(preg_replace(['/[ \t]+\n/u',"/\n{3,}/u"],["\n","\n\n"],$out))."\n";
+}
+function mpms_node_markdown(DOMNode $node): string {
+    if ($node instanceof DOMText) { return preg_replace('/\s+/u',' ',$node->nodeValue); }
+    if (!$node instanceof DOMElement) { return ''; }
+    $tag = $node->tagName;
+    // Forms cannot be submitted from Markdown, and duplicated decoration is hidden from assistive technology too.
+    if (in_array($tag,['script','style','svg','video','form','button','noscript','iframe','select'],true)
+        || $node->hasAttribute('hidden') || $node->getAttribute('aria-hidden') === 'true') { return ''; }
+    if ($tag === 'br') { return "\n"; }
+    if ($tag === 'img') {
+        $alt = trim($node->getAttribute('alt'));
+        return $alt === '' ? '' : '!['.$alt.']('.mpms_absolute($node->getAttribute('src')).')';
+    }
+    if ($tag === 'tr') {
+        $cells = [];
+        foreach ($node->childNodes as $cell) {
+            if ($cell instanceof DOMElement) { $cells[] = str_replace('|','\\|',trim(preg_replace('/\s+/u',' ',mpms_node_markdown($cell)))); }
+        }
+        $row = '| '.implode(' | ',$cells)." |\n";
+        return $node->parentNode->nodeName === 'thead' ? $row.'|'.str_repeat(' --- |',count($cells))."\n" : $row;
+    }
+    $inner = ''; $number = 0;
+    foreach ($node->childNodes as $child) {
+        // White space between the parts of a list or table is layout, not content.
+        if ($child instanceof DOMText && trim($child->nodeValue) === '' && in_array($tag,['ul','ol','table','thead','tbody'],true)) { continue; }
+        $piece = mpms_node_markdown($child);
+        if ($child instanceof DOMElement && $child->tagName === 'li') {
+            $piece = trim(preg_replace('/\s*\n\s*/u',' ',$piece));
+            $piece = $piece === '' ? '' : ($tag === 'ol' ? (++$number).'. ' : '- ').$piece."\n";
+        }
+        // Neighbouring elements are separated by styling on the page, so keep their words apart here.
+        if ($child instanceof DOMElement && $child->previousSibling instanceof DOMElement && preg_match('/\S\z/u',$inner) && preg_match('/^\S/u',$piece)) { $inner .= ' '; }
+        $inner .= $piece;
+    }
+    $flat = trim(preg_replace('/\s+/u',' ',$inner));
+    if ($flat === '') { return $inner === '' ? '' : ' '; }
+    if (preg_match('/^h([1-6])$/',$tag,$m)) { return "\n\n".str_repeat('#',(int)$m[1]).' '.$flat."\n\n"; }
+    if ($tag === 'a') {
+        $href = $node->getAttribute('href');
+        // A card is one large link: link its heading and leave the summary as text.
+        $parts = array_values(array_filter(array_map('trim',preg_split('/\n{2,}/',$inner)),'strlen'));
+        if (count($parts) > 1 && str_starts_with($parts[0],'#')) { return '['.ltrim($parts[0],'# ').']('.mpms_absolute($href).'): '.implode(' ',array_slice($parts,1)); }
+        return $href === '' || $href[0] === '#' ? $inner : '['.preg_replace('/(^|\s)#+\s/u','$1',$flat).']('.mpms_absolute($href).')';
+    }
+    if ($tag === 'strong' || $tag === 'b') { return '**'.$flat.'**'; }
+    if (in_array($tag,['p','div','section','article','aside','main','ul','ol','table','figure','figcaption','address','dl','dt','dd','nav','header','caption','blockquote'],true)) { return "\n\n".trim($inner)."\n\n"; }
+    return $inner;
+}
+function mpms_absolute(string $url): string { return str_starts_with($url,'/') ? 'https://modernpowersa.com'.$url : $url; }

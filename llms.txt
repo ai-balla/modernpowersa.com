@@ -1,0 +1,42 @@
+# Modern Power Marine Services Co.
+
+> Jeddah-based marine services company: vessel maintenance and repair, hull and steelwork, engines and generators, berths and fenders, HVAC, firefighting, desalination systems, equipment supply and technical manpower.
+
+Established in Jeddah in 2000 as an establishment supplying ship spare parts and providing ship maintenance and operation services; expanded in 2012 into Modern Power Marine Services Co.
+
+- Arabic name: شركة الطاقة الحديثة للخدمات البحرية
+- Telephone: +966 12 603 8049
+- Email: info@modernpowersa.com
+- Address: Captain Barrak Tower, 4th Floor, Unit 403, Ahmed Ibn Ar Ruqi Street, Al Baghdadiyah Al Gharbiyah, Jeddah 22231, Kingdom of Saudi Arabia
+- Working hours: Sunday to Wednesday, 9:00 am to 5:00 pm · Thursday, 9:00 am to 3:00 pm
+
+Every page is also available as Markdown: request it with the header `Accept: text/markdown`.
+
+## Company
+
+- [Company](https://modernpowersa.com/en/company/): History, vision, mission and management of Modern Power Marine Services Co. (MPMS), a marine services company based in Jeddah since 2000.
+- [Projects](https://modernpowersa.com/en/projects/): Project references of Modern Power Marine Services Co. for the Royal Saudi Naval Forces, SWCC, Saudi Aramco, Ma'aden, KAUST and other clients.
+- [Quality](https://modernpowersa.com/en/quality/): ISO 9001, 14001, 45001, 27001, 22301 and 31000 certificates and contractor classification of Modern Power Marine Services Co.
+- [Contact](https://modernpowersa.com/en/contact/): Contact Modern Power Marine Services Co. in Jeddah, or send a quotation request for marine maintenance, repair or supply.
+- [Privacy notice](https://modernpowersa.com/en/privacy/): How Modern Power Marine Services Co. handles personal information submitted through this website.
+
+## Services
+
+- [Vessel Maintenance and Repair](https://modernpowersa.com/en/services/vessel-maintenance-repair/): Planned and corrective maintenance for ships, boats and tugs, covering mechanical, electrical and hull work, including docking periods.
+- [Hull, Steelwork and Coatings](https://modernpowersa.com/en/services/hull-steel-coatings/): Steel renewal, welding, fabrication, surface preparation and painting for hulls and marine structures.
+- [Engines, Generators and Propulsion](https://modernpowersa.com/en/services/engines-generators-propulsion/): Inspection, repair and maintenance of marine diesel engines, generators, gearboxes and transmissions.
+- [Berths, Fenders and Marine Facilities](https://modernpowersa.com/en/services/berths-fenders-marine-facilities/): Maintenance and equipment for fixed and floating berths, marine fenders, navigation marks and berth equipment.
+- [Marine Firefighting and Safety Systems](https://modernpowersa.com/en/services/firefighting-systems/): Supply, installation and maintenance of firefighting systems and safety equipment for vessels and marine facilities.
+- [Water Desalination Systems](https://modernpowersa.com/en/services/water-desalination-systems/): Supply, installation and maintenance of seawater desalination systems for vessels and marine facilities.
+- [Air Conditioning and Ventilation](https://modernpowersa.com/en/services/air-conditioning-ventilation/): Supply, installation and maintenance of shipboard and facility air conditioning, ventilation and ductwork.
+- [Equipment and Spare Parts Supply](https://modernpowersa.com/en/services/equipment-spare-parts/): Sourcing of marine and industrial equipment and spare parts through manufacturers and suppliers.
+- [Skilled Technical Manpower](https://modernpowersa.com/en/services/technical-manpower/): Engineers, technicians and tradespeople provided under contract to support maintenance work.
+
+## Arabic
+
+- [شركة الطاقة الحديثة للخدمات البحرية](https://modernpowersa.com/ar/): شركة خدمات بحرية مقرها جدة: صيانة وإصلاح الوسائط البحرية، وأعمال البدن والحديد، والمحركات والمولدات، والأرصفة والمصدّات، والتكييف، ومكافحة الحرائق، وأنظمة التحلية، وتوريد المعدات، والعمالة الفنية.
+
+## For agents
+
+- [MCP server card](https://modernpowersa.com/.well-known/mcp/server-card.json): read-only MCP server at https://modernpowersa.com/mcp with company and service facts
+- [Sitemap](https://modernpowersa.com/sitemap.xml): every public page in English and Arabic

@@ -4,10 +4,14 @@ require __DIR__.'/core.php';
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-cache, must-revalidate');
 $path=parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH);
+// The same address serves HTML to browsers and Markdown to agents that ask for it.
+header('Vary: Accept');$markdown=mpms_wants_markdown();
+if($markdown&&$path==='/'){$path=preg_match('/^ar/i',$_SERVER['HTTP_ACCEPT_LANGUAGE']??'')?'/ar/':'/en/';}
 if (!is_string($path) || !preg_match('~^/(en|ar)/(?:[a-z0-9-]+/)*$~',$path,$match)) { http_response_code(404); readfile(MPMS_ROOT.'/404.html'); exit; }
 $lang=$match[1];$other=$lang==='en'?'ar':'en';$isBlog=str_starts_with($path,'/'.$lang.'/blog/');
 $file=MPMS_ROOT.$path.'index.html';
 if (!$isBlog && !is_file($file)) { http_response_code(404); readfile(MPMS_ROOT.'/404.html'); exit; }
+header('Link: </llms.txt>; rel="describedby"; type="text/plain", <'.$path.'>; rel="alternate"; type="text/markdown"');
 $html=(string)file_get_contents($isBlog?MPMS_ROOT.'/'.$lang.'/company/index.html':$file);
 try {
     mpms_db();
@@ -54,7 +58,7 @@ try {
         }
         $main='<main id="main"><section class="page-hero"><div class="wrap ph-in"><p><a href="/'.$lang.'/">'.($lang==='ar'?'الرئيسية':'Home').'</a> / <a href="/'.$lang.'/blog/">'.($lang==='ar'?'المدونة':'Blog').'</a></p><h1>'.mpms_h($title).'</h1><p class="lede">'.mpms_h($description).'</p></div></section><section class="section"><div class="wrap">'.$body.'</div></section></main>';
         $fragment=mpms_dom($main);$newMain=$dom->importNode($fragment->getElementsByTagName('main')->item(0),true);$oldMain=$dom->getElementsByTagName('main')->item(0);$oldMain->parentNode->replaceChild($newMain,$oldMain);
-        $dom->getElementsByTagName('title')->item(0)->nodeValue=$title.' | MPMS';
+        $titleNode=$dom->getElementsByTagName('title')->item(0);$titleNode->nodeValue='';$titleNode->appendChild($dom->createTextNode($title.' | MPMS'));
         foreach($xpath->query('//meta[@name="description" or @property="og:description"]') as $meta){$meta->setAttribute('content',$description);}
         foreach($xpath->query('//meta[@property="og:title"]') as $meta){$meta->setAttribute('content',$title.' | MPMS');}
         foreach($xpath->query('//meta[@property="og:url"]') as $meta){$meta->setAttribute('content','https://modernpowersa.com'.$path);}
@@ -63,9 +67,11 @@ try {
         foreach($xpath->query('//a[contains(concat(" ",@class," ")," lang-switch ")]') as $link){$link->setAttribute('href','/'.$other.'/blog/'.($slug!==''?$slug.'/':''));}
         foreach(iterator_to_array($xpath->query('//script[@type="application/ld+json"]')) as $script){$script->parentNode->removeChild($script);}
     }
-    echo $dom->saveHTML();
+    if($markdown){header('Content-Type: text/markdown; charset=utf-8');echo mpms_page_markdown($dom);}
+    else{echo $dom->saveHTML();}
 }catch(Throwable $e){
     error_log('MPMS public content backend unavailable: '.$e->getCode());
     if($isBlog){http_response_code(503);header('Retry-After: 300');echo '<!doctype html><html lang="'.$lang.'"><meta charset="utf-8"><title>MPMS</title><p>'.($lang==='ar'?'المدونة غير متاحة مؤقتًا.':'The blog is temporarily unavailable.').'</p><a href="/'.$lang.'/">MPMS</a></html>';}
+    elseif($markdown){header('Content-Type: text/markdown; charset=utf-8');echo mpms_page_markdown(mpms_dom($html));}
     else{echo $html;}
 }

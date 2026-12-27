@@ -153,6 +153,46 @@
     }).catch(function () {});
   }
 
+  /* WebMCP: let an AI agent in the visitor's browser read company facts and open the request form.
+     Facts come from the site's own read-only /mcp endpoint. Nothing is submitted on the visitor's behalf. */
+  var mc = navigator.modelContext;
+  if (mc && typeof mc.registerTool === 'function') {
+    var siteLang = document.documentElement.lang === 'ar' ? 'ar' : 'en';
+    var LANG = { type: 'string', enum: ['en', 'ar'], description: 'Language of the answer. Defaults to the page language.' };
+    var SLUG = { type: 'string', description: 'Service slug from list_services, for example vessel-maintenance-repair.' };
+    var text = function (s) { return { content: [{ type: 'text', text: s }] }; };
+    var ask = function (name) {
+      return function (input) {
+        var args = Object.assign({ lang: siteLang }, input);
+        return fetch('/mcp', {
+          method: 'POST', credentials: 'omit',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: name, arguments: args } })
+        }).then(function (r) { return r.json(); }).then(function (d) {
+          if (!d.result) throw new Error(d.error ? d.error.message : 'Request failed');
+          return d.result;
+        });
+      };
+    };
+    [
+      { name: 'get_company_info', description: 'Get MPMS company facts: contact details, address, working hours and registration numbers.',
+        inputSchema: { type: 'object', properties: { lang: LANG } }, annotations: { readOnlyHint: true }, execute: ask('get_company_info') },
+      { name: 'list_services', description: 'List the marine services MPMS offers, with slugs and page links.',
+        inputSchema: { type: 'object', properties: { lang: LANG } }, annotations: { readOnlyHint: true }, execute: ask('list_services') },
+      { name: 'get_service', description: 'Get the scope and deliverables of one MPMS service.',
+        inputSchema: { type: 'object', properties: { slug: SLUG, lang: LANG }, required: ['slug'] }, annotations: { readOnlyHint: true }, execute: ask('get_service') },
+      { name: 'open_quote_request', description: 'Open the quotation request form for the visitor to complete and send. This does not send anything.',
+        inputSchema: { type: 'object', properties: { service: SLUG } },
+        execute: function (input) {
+          var service = input && input.service ? '&service=' + encodeURIComponent(input.service) : '';
+          setTimeout(function () { location.assign('/' + siteLang + '/contact/?type=quote' + service + '#request'); }, 50);
+          return Promise.resolve(text('Opening the quotation request form. The visitor must complete and send it.'));
+        } }
+    ].forEach(function (tool) {
+      try { var done = mc.registerTool(tool); if (done && done.catch) done.catch(function () {}); } catch (e) { /* the page works without it */ }
+    });
+  }
+
   /* Request form */
   var form = document.getElementById('request-form');
   if (!form) return;
