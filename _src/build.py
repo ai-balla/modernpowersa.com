@@ -1038,7 +1038,7 @@ def build_seo():
     if PREVIEW:
         write("robots.txt", "User-agent: *\nDisallow: /\n")
     else:
-        write("robots.txt", f"User-agent: *\nDisallow: /forms/\nDisallow: /*/contact/sent/\nDisallow: /*/contact/error/\n\nSitemap: {SITE}/sitemap.xml\n")
+        write("robots.txt", f"User-agent: *\nContent-Signal: search=yes, ai-train=no\nDisallow: /forms/\nDisallow: /*/contact/sent/\nDisallow: /*/contact/error/\n\nSitemap: {SITE}/sitemap.xml\n")
 
 
 def build_agent_files():
